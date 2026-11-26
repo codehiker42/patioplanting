@@ -41,6 +41,34 @@ struct TransposedArray<T, FirstDimension, RestDimensions...> {
   using type = typename AppendDim<T, reverse_rests, FirstDimension>::type;
 };
 
+template <size_t Rank, int... DimAxes>
+consteval bool HaveValidAxes() {
+  if constexpr (sizeof...(DimAxes) != Rank) {
+    return false;
+  }
+  constexpr std::array<int, Rank> sig_indices{DimAxes...};
+  std::vector<bool> verify(Rank);
+
+  for (int i = 0; i < Rank; ++i) {
+    const int sig_idx = sig_indices.at(i);
+    const size_t norm_idx = sig_idx >= 0 ? static_cast<size_t>(sig_idx)
+                                         : static_cast<size_t>(Rank + sig_idx);
+    if (norm_idx >= Rank || verify.at(norm_idx)) {
+      return false;
+    }
+    verify[norm_idx] = true;
+  }
+  return true;
+}
+
+template <size_t N, size_t First, size_t... Dimensions>
+struct AxisNth : AxisNth<N - 1, Dimensions...> {};
+
+template <size_t First, size_t... Dimensions>
+struct AxisNth<0, First, Dimensions...> {
+  static constexpr size_t value = First;
+};
+
 }  // namespace helper
 namespace pp1 {
 
@@ -133,6 +161,13 @@ class Array {
 
   constexpr helper::TransposedArray<T, FirstDimension, RestDimensions...>::type
   Transpose() const;
+
+  template <int... DimAxes>
+  constexpr Array<
+      T, helper::AxisNth<(DimAxes < 0 ? domain::Rank() + DimAxes : DimAxes),
+                         FirstDimension, RestDimensions...>::value...>
+  Transpose() const
+    requires(helper::HaveValidAxes<domain::Rank(), DimAxes...>());
 
   Array operator*(const T scalar)
     requires Multipliable<T>;
@@ -398,6 +433,35 @@ Array<T, FirstDimension, RestDimensions...>::Transpose() const {
   std::copy(offsets_.begin(), offsets_.end(), reversed_offsets.rbegin());
 
   return {data_, reversed_strides, reversed_offsets};
+}
+
+template <typename T, size_t FirstDimension, size_t... RestDimensions>
+template <int... DimAxes>
+constexpr Array<
+    T, helper::AxisNth<(DimAxes < 0 ? Array<T, FirstDimension,
+                                            RestDimensions...>::domain::Rank() +
+                                          DimAxes
+                                    : DimAxes),
+                       FirstDimension, RestDimensions...>::value...>
+Array<T, FirstDimension, RestDimensions...>::Transpose() const
+  requires(helper::HaveValidAxes<domain::Rank(), DimAxes...>())
+{
+  constexpr auto orig_rank = domain::Rank();
+  std::array<int, orig_rank> sig_indices{DimAxes...};
+
+  std::vector<size_t> transposed_strides(orig_rank);
+  std::vector<std::vector<size_t>> transposed_offsets(orig_rank);
+  for (int i = 0; i < orig_rank; ++i) {
+    const int sig_idx = sig_indices.at(i);
+    const size_t norm_index = sig_idx >= 0
+                                  ? static_cast<size_t>(sig_idx)
+                                  : static_cast<size_t>(orig_rank + sig_idx);
+    transposed_strides[i] = strides_.at(norm_index);
+    if (norm_index < offsets_.size()) {
+      transposed_offsets[i] = offsets_.at(norm_index);
+    }
+  }
+  return {data_, transposed_strides, transposed_offsets};
 }
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
