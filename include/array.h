@@ -14,6 +14,35 @@
 #include "pp1_utility.h"
 
 namespace pp1 {
+template <typename T, size_t FirstDimension, size_t... RestDimensions>
+class Array;
+}
+namespace helper {
+
+template <typename T, typename U, size_t Dim>
+struct AppendDim;
+
+template <typename T, size_t... Dims, size_t Dim>
+struct AppendDim<T, pp1::Array<T, Dims...>, Dim> {
+  using type = pp1::Array<T, Dims..., Dim>;
+};
+
+template <typename T, size_t... Dims>
+struct TransposedArray;
+
+template <typename T, size_t FirstDimension>
+struct TransposedArray<T, FirstDimension> {
+  using type = pp1::Array<T, FirstDimension>;
+};
+
+template <typename T, size_t FirstDimension, size_t... RestDimensions>
+struct TransposedArray<T, FirstDimension, RestDimensions...> {
+  using reverse_rests = typename TransposedArray<T, RestDimensions...>::type;
+  using type = typename AppendDim<T, reverse_rests, FirstDimension>::type;
+};
+
+}  // namespace helper
+namespace pp1 {
 
 template <typename T = Types::DefaultRealT, size_t FirstDimension = 1,
           size_t... RestDimensions>
@@ -102,6 +131,9 @@ class Array {
       -> Array<T, Slice<Notation>::template ToIndices<FirstDimension>().Size(),
                RestDimensions...>;
 
+  constexpr helper::TransposedArray<T, FirstDimension, RestDimensions...>::type
+  Transpose() const;
+
   Array operator*(const T scalar)
     requires Multipliable<T>;
   Array operator/(const T scalar)
@@ -142,7 +174,7 @@ class Array {
   void InitBuffer(IT begin, IT end, AllocationType alloc_type);
 
   std::shared_ptr<ArrayData<T>> data_;
-  const std::vector<size_t> strides_;
+  std::vector<size_t> strides_;
   std::vector<std::vector<size_t>> offsets_;
 };
 
@@ -163,6 +195,7 @@ constexpr Array<T, FirstDimension, RestDimensions...>&
 Array<T, FirstDimension, RestDimensions...>::operator=(
     const Array<T, FirstDimension, RestDimensions...>& other) noexcept {
   this->data_ = other->data_;
+  this->strides_ = other->strides_;
   this->offsets_ = other.offsets_;
 }
 
@@ -170,7 +203,8 @@ template <typename T, size_t FirstDimension, size_t... RestDimensions>
 constexpr Array<T, FirstDimension, RestDimensions...>&
 Array<T, FirstDimension, RestDimensions...>::operator=(
     Array<T, FirstDimension, RestDimensions...>&& other) noexcept {
-  this->data_ = std::move(other);
+  this->data_ = std::move(other.data_);
+  this->strides_ = std::move(other.strides_);
   this->offsets_ = std::move(other.offsets_);
 }
 
@@ -245,7 +279,7 @@ template <typename T, size_t FirstDimension, size_t... RestDimensions>
 constexpr Array<T, FirstDimension, RestDimensions...>::Array::Array(
     std::shared_ptr<ArrayData<T>> data, const std::vector<size_t> strides,
     const std::vector<std::vector<size_t>> offsets) noexcept
-    : data_(data), strides_(strides), offsets_(std::move(offsets)) {}
+    : data_(data), strides_(std::move(strides)), offsets_(std::move(offsets)) {}
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
 template <size_t RhsFirstDimension, size_t... RhsRestDimensions>
@@ -265,14 +299,18 @@ constexpr T& Array<T, FirstDimension, RestDimensions...>::operator[](
     this Self&& self, const size_t index)
   requires(sizeof...(RestDimensions) == 0)
 {
+  assert(index < FirstDimension && "Out of bound");
+
   size_t data_offset = 0;
-  for (size_t i = 0, orig_rank = self.strides_.size();
-       i < orig_rank - 1 && i < self.offsets_.size(); ++i) {
+  for (size_t i = 0, orig_rank = self.strides_.size(); i < orig_rank; ++i) {
+    const bool has_slice_index =
+        self.offsets_.size() > i && !self.offsets_.at(i).empty();
     const size_t stride_offset =
-        self.offsets_.at(i).empty() ? 0 : self.offsets_.at(i).front();
+        i == orig_rank - 1
+            ? (has_slice_index ? self.offsets_.at(i).at(index) : index)
+            : (has_slice_index ? self.offsets_.at(i).front() : 0);
     data_offset += stride_offset * self.strides_.at(i);
   }
-  data_offset += index;
   return self.data_->NthElement(data_offset);
 }
 
@@ -347,6 +385,19 @@ constexpr auto Array<T, FirstDimension, RestDimensions...>::operator[](
     -> Array<T, Slice<Notation>::template ToIndices<FirstDimension>().Size(),
              RestDimensions...> {
   return operator[](Slice<Notation>::template ToIndices<FirstDimension>());
+}
+
+template <typename T, size_t FirstDimension, size_t... RestDimensions>
+constexpr helper::TransposedArray<T, FirstDimension, RestDimensions...>::type
+Array<T, FirstDimension, RestDimensions...>::Transpose() const {
+  const auto orig_rank = strides_.size();
+  std::vector<size_t> reversed_strides(orig_rank);
+  std::reverse_copy(strides_.begin(), strides_.end(), reversed_strides.begin());
+
+  std::vector<std::vector<size_t>> reversed_offsets(orig_rank);
+  std::copy(offsets_.begin(), offsets_.end(), reversed_offsets.rbegin());
+
+  return {data_, reversed_strides, reversed_offsets};
 }
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
