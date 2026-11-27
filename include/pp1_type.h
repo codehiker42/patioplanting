@@ -196,6 +196,7 @@ template <typename T, typename U, typename V, size_t FirstDimension,
           size_t... RestDimensions>
 class MDInitList {
  public:
+  using iterator_category = std::input_iterator_tag;
   using value_type = T;
   using first_elem_type = U;
   using elem_type = V;
