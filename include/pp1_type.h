@@ -3,6 +3,7 @@
 
 #include <array>
 #include <concepts>
+#include <iterator>
 #include <optional>
 #include <stdfloat>
 #include <tuple>
@@ -16,24 +17,24 @@ struct Types {
   using DefaultRealT = ::std::float32_t;
 };
 
-template <typename T>
-concept Multipliable = requires(const T& a, const T& b) {
-  { a * b } -> std::same_as<T>;
+template <typename T, typename U>
+concept Multipliable = requires(const T& a, const U& b) {
+  { a * b } -> std::same_as<std::common_type_t<T, U>>;
 };
 
-template <typename T>
-concept Divisable = requires(const T& a, const T& b) {
-  { a / b } -> std::same_as<T>;
+template <typename T, typename U>
+concept Divisable = requires(const T& a, const U& b) {
+  { a / b } -> std::same_as<std::common_type_t<T, U>>;
 };
 
-template <typename T>
-concept Addable = requires(const T& a, const T& b) {
-  { a + b } -> std::same_as<T>;
+template <typename T, typename U>
+concept Addable = requires(const T& a, const U& b) {
+  { a + b } -> std::same_as<std::common_type_t<T, U>>;
 };
 
-template <typename T>
-concept Subtractable = requires(const T& a, const T& b) {
-  { a - b } -> std::same_as<T>;
+template <typename T, typename U>
+concept Subtractable = requires(const T& a, const U& b) {
+  { a - b } -> std::same_as<std::common_type_t<T, U>>;
 };
 
 template <typename T, typename TupleOrNot>
@@ -218,8 +219,7 @@ template <typename T, typename U, typename V, size_t FirstDimension,
           size_t... RestDimensions>
 MDInitList<T, U, V, FirstDimension, RestDimensions...>::MDInitList(
     outer_array_t md_arr)
-    : md_arr_(std::move(md_arr)), n_dims_(domain::Strides()) {
-}
+    : md_arr_(std::move(md_arr)), n_dims_(domain::Strides()) {}
 
 template <typename T, typename U, typename V, size_t FirstDimension,
           size_t... RestDimensions>
