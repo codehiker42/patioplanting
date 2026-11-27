@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <initializer_list>
+#include <iterator>
 #include <memory>
 #include <vector>
 
@@ -72,6 +73,79 @@ struct AxisNth<0, First, Dimensions...> {
 }  // namespace helper
 namespace pp1 {
 
+template <typename T, bool Const>
+class ArrayIterator {
+ public:
+  using iterator_category = std::random_access_iterator_tag;
+  using value_type = T;
+  using difference_type = std::ptrdiff_t;
+  using pointer = std::conditional_t<Const, const T*, T*>;
+  using reference = std::conditional_t<Const, const T&, T&>;
+
+  ArrayIterator() = delete;
+  ArrayIterator(const size_t total_elems, const size_t cursor);
+
+  template <bool OtherConst>
+  ArrayIterator(ArrayIterator<T, OtherConst>& other)
+    requires(Const && !OtherConst);
+
+  reference operator*() const;
+  pointer operator->() const;
+  reference operator[](difference_type n) const;
+
+  ArrayIterator& operator++();
+  ArrayIterator operator++(int);
+  ArrayIterator& operator--();
+  ArrayIterator operator--(int);
+
+  ArrayIterator& operator+=(difference_type offset);
+  ArrayIterator& operator-=(difference_type offset);
+
+  template <typename U, bool UConst>
+  friend ArrayIterator<U, UConst> operator+(ArrayIterator<U, UConst> it,
+                                            difference_type offset);
+
+  template <typename U, bool UConst>
+  friend ArrayIterator<U, UConst> operator+(difference_type offset,
+                                            ArrayIterator<U, UConst> it);
+
+  template <typename U, bool UConst>
+  friend ArrayIterator<U, UConst> operator-(ArrayIterator<U, UConst> it,
+                                            difference_type offset);
+
+  template <typename U, bool LConst, bool RConst>
+  friend difference_type operator-(ArrayIterator<U, LConst> lhs,
+                                   ArrayIterator<U, RConst> rhs);
+
+  template <typename U, bool LConst, bool RConst>
+  friend bool operator==(ArrayIterator<U, LConst> lhs,
+                         ArrayIterator<U, RConst> rhs);
+
+  template <typename U, bool LConst, bool RConst>
+  friend bool operator!=(ArrayIterator<U, LConst> lhs,
+                         ArrayIterator<U, RConst> rhs);
+
+  template <typename U, bool LConst, bool RConst>
+  friend bool operator<(ArrayIterator<U, LConst> lhs,
+                        ArrayIterator<U, RConst> rhs);
+
+  template <typename U, bool LConst, bool RConst>
+  friend bool operator>(ArrayIterator<U, LConst> lhs,
+                        ArrayIterator<U, RConst> rhs);
+
+  template <typename U, bool LConst, bool RConst>
+  friend bool operator<=(ArrayIterator<U, LConst> lhs,
+                         ArrayIterator<U, RConst> rhs);
+
+  template <typename U, bool LConst, bool RConst>
+  friend bool operator>=(ArrayIterator<U, LConst> lhs,
+                         ArrayIterator<U, RConst> rhs);
+
+ private:
+  const size_t total_elems_;
+  size_t cursor_;
+};
+
 template <typename T = Types::DefaultRealT, size_t FirstDimension = 1,
           size_t... RestDimensions>
 class Array {
@@ -84,6 +158,8 @@ class Array {
   using pointer = T*;
   using const_pointer = std::add_const_t<T>*;
   using domain = Domain<FirstDimension, RestDimensions...>;
+  using iterator = ArrayIterator<T, false>;
+  using const_iterator = ArrayIterator<T, true>;
 
   constexpr Array(const Array& other) noexcept;
   constexpr Array(const Array&& other) noexcept;
@@ -158,6 +234,10 @@ class Array {
   constexpr auto operator[](const Slice<Notation>& slice) const
       -> Array<T, Slice<Notation>::template ToIndices<FirstDimension>().Size(),
                RestDimensions...>;
+
+  iterator begin();
+
+  iterator end();
 
   constexpr helper::TransposedArray<T, FirstDimension, RestDimensions...>::type
   Transpose() const;
@@ -423,6 +503,14 @@ constexpr auto Array<T, FirstDimension, RestDimensions...>::operator[](
              RestDimensions...> {
   return operator[](Slice<Notation>::template ToIndices<FirstDimension>());
 }
+
+template <typename T, size_t FirstDimension, size_t... RestDimensions>
+Array<T, FirstDimension, RestDimensions...>::iterator
+Array<T, FirstDimension, RestDimensions...>::begin() {}
+
+template <typename T, size_t FirstDimension, size_t... RestDimensions>
+Array<T, FirstDimension, RestDimensions...>::iterator
+Array<T, FirstDimension, RestDimensions...>::end() {}
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
 constexpr helper::TransposedArray<T, FirstDimension, RestDimensions...>::type
