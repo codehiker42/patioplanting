@@ -232,6 +232,7 @@ Array<T, FirstDimension, RestDimensions...>::operator=(
   this->data_ = other->data_;
   this->strides_ = other->strides_;
   this->offsets_ = other.offsets_;
+  return *this;
 }
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
@@ -241,6 +242,7 @@ Array<T, FirstDimension, RestDimensions...>::operator=(
   this->data_ = std::move(other.data_);
   this->strides_ = std::move(other.strides_);
   this->offsets_ = std::move(other.offsets_);
+  return *this;
 }
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
