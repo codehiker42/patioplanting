@@ -23,6 +23,8 @@ namespace pp1 {
 
 enum class AllocationType { MainMemoryPacked, MainMemoryAligned };
 
+enum class ArithMeticOps { Multiply, Divide, Add, Subtract };
+
 template <typename T>
 class ArrayData {
  public:
@@ -74,6 +76,10 @@ class ArrayData {
 
   template <typename Self>
   decltype(auto) NthElement(this Self&&, size_t n_th);
+
+  template <typename IT>
+  void ScalarOp(const IT begin, const IT end, const ArithMeticOps op,
+                const T& scalar);
 
  private:
   template <std::invocable<pointer, size_t> AcEach, std::invocable Senti,
@@ -310,6 +316,30 @@ decltype(auto) ArrayData<T>::NthElement(this Self&& self, size_t n_th) {
     throw std::out_of_range("Out of range");
   }
   return *(std::forward<Self>(self).buffer_ + index);
+}
+
+template <typename T>
+template <typename IT>
+void ArrayData<T>::ScalarOp(const IT begin, const IT end,
+                            const ArithMeticOps op, const T& scalar) {
+  auto it = begin;
+  while (it != end) {
+    switch (op) {
+      case ArithMeticOps::Multiply:
+        *it *= scalar;
+        break;
+      case ArithMeticOps::Divide:
+        *it /= scalar;
+        break;
+      case ArithMeticOps::Add:
+        *it += scalar;
+        break;
+      case ArithMeticOps::Subtract:
+        *it -= scalar;
+        break;
+    }
+    it++;
+  }
 }
 
 template <typename T>

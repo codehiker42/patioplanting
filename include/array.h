@@ -566,14 +566,8 @@ class Array {
     requires Subtractable<T, T>;
 
  private:
-  enum class ArithMeticOps { Multiply, Divide, Add, Subtract };
-
   template <std::input_iterator IT>
   void InitBuffer(IT begin, IT end, AllocationType alloc_type);
-
-  template <typename U>
-  Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...> ScalarOp(
-      ArithMeticOps op, const U& scalar) const;
 
   std::shared_ptr<ArrayData<T>> data_;
   std::vector<size_t> strides_;
@@ -887,7 +881,7 @@ Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...>
 Array<T, FirstDimension, RestDimensions...>::operator*(const U& scalar) const
   requires Multipliable<T, U>
 {
-  return ScalarOp(ArithMeticOps::Multiply, scalar);
+  return *this;
 }
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
@@ -896,7 +890,7 @@ Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...>
 Array<T, FirstDimension, RestDimensions...>::operator/(const U& scalar) const
   requires Divisable<T, U>
 {
-  return ScalarOp(ArithMeticOps::Divide, scalar);
+  return *this;
 }
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
@@ -905,7 +899,7 @@ Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...>
 Array<T, FirstDimension, RestDimensions...>::operator+(const U& scalar) const
   requires Addable<T, U>
 {
-  return ScalarOp(ArithMeticOps::Add, scalar);
+  return *this;
 }
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
@@ -914,7 +908,7 @@ Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...>
 Array<T, FirstDimension, RestDimensions...>::operator-(const U& scalar) const
   requires Subtractable<T, U>
 {
-  return ScalarOp(ArithMeticOps::Subtract, scalar);
+  return *this;
 }
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
@@ -922,6 +916,7 @@ Array<T, FirstDimension, RestDimensions...>&
 Array<T, FirstDimension, RestDimensions...>::operator*=(const T& scalar)
   requires Multipliable<T, T>
 {
+  data_->ScalarOp(begin(), end(), ArithMeticOps::Multiply, scalar);
   return *this;
 }
 
@@ -930,6 +925,7 @@ Array<T, FirstDimension, RestDimensions...>&
 Array<T, FirstDimension, RestDimensions...>::operator/=(const T& scalar)
   requires Divisable<T, T>
 {
+  data_->ScalarOp(begin(), end(), ArithMeticOps::Divide, scalar);
   return *this;
 }
 
@@ -938,6 +934,7 @@ Array<T, FirstDimension, RestDimensions...>&
 Array<T, FirstDimension, RestDimensions...>::operator+=(const T& scalar)
   requires Addable<T, T>
 {
+  data_->ScalarOp(begin(), end(), ArithMeticOps::Add, scalar);
   return *this;
 }
 
@@ -946,6 +943,7 @@ Array<T, FirstDimension, RestDimensions...>&
 Array<T, FirstDimension, RestDimensions...>::operator-=(const T& scalar)
   requires Subtractable<T, T>
 {
+  data_->ScalarOp(begin(), end(), ArithMeticOps::Subtract, scalar);
   return *this;
 }
 
@@ -996,14 +994,6 @@ void Array<T, FirstDimension, RestDimensions...>::InitBuffer(
   assert(std::distance(begin, end) == domain().size());
   data_ = std::make_shared<ArrayData<T>>(domain(), alloc_type);
   data_->FillIn(begin, end);
-}
-
-template <typename T, size_t FirstDimension, size_t... RestDimensions>
-template <typename U>
-Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...>
-Array<T, FirstDimension, RestDimensions...>::ScalarOp(ArithMeticOps op,
-                                                      const U& scalar) const {
-  return {data_, strides_, offsets_};
 }
 
 }  // namespace pp1
