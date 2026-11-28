@@ -77,7 +77,7 @@ class ArrayData {
   template <typename Self>
   decltype(auto) NthElement(this Self&&, size_t n_th);
 
-  template <typename IT>
+  template <std::input_iterator IT>
   void ScalarOp(const IT begin, const IT end, const ArithMeticOps op,
                 const T& scalar);
 
@@ -319,7 +319,7 @@ decltype(auto) ArrayData<T>::NthElement(this Self&& self, size_t n_th) {
 }
 
 template <typename T>
-template <typename IT>
+template <std::input_iterator IT>
 void ArrayData<T>::ScalarOp(const IT begin, const IT end,
                             const ArithMeticOps op, const T& scalar) {
   auto it = begin;

@@ -90,11 +90,14 @@ class ArrayIterator {
                 const std::vector<size_t>& strides,
                 const std::vector<std::vector<size_t>>& offsets,
                 const size_t total_elems, const size_t cursor) noexcept;
+  ArrayIterator(const ArrayIterator& rhs);
 
   template <bool OtherConst>
   ArrayIterator(ArrayIterator<T, OtherConst, FirstDimension, RestDimensions...>&
                     other) noexcept
     requires(Const && !OtherConst);
+
+  ArrayIterator& operator=(const ArrayIterator& rhs);
 
   size_t ToIndex() const noexcept;
 
@@ -177,10 +180,9 @@ class ArrayIterator {
 
  private:
   std::shared_ptr<ArrayData<T>> data_;
-  const std::vector<size_t> dim_strides_;
-  const std::vector<size_t>& strides_;
-  const std::vector<std::vector<size_t>>& offsets_;
-  const size_t total_elems_;
+  std::vector<size_t> strides_;
+  std::vector<std::vector<size_t>> offsets_;
+  size_t total_elems_;
   size_t cursor_;
 };
 
@@ -195,6 +197,29 @@ ArrayIterator<T, Const, FirstDimension, RestDimensions...>::ArrayIterator(
       offsets_(offsets),
       total_elems_(total_elems),
       cursor_(cursor) {}
+
+template <typename T, bool Const, size_t FirstDimension,
+          size_t... RestDimensions>
+ArrayIterator<T, Const, FirstDimension, RestDimensions...>::ArrayIterator(
+    const ArrayIterator& rhs)
+    : data_(rhs.data_),
+      strides_(rhs.strides_),
+      offsets_(rhs.offsets_),
+      total_elems_(rhs.total_elems_),
+      cursor_(rhs.cursor_) {}
+
+template <typename T, bool Const, size_t FirstDimension,
+          size_t... RestDimensions>
+ArrayIterator<T, Const, FirstDimension, RestDimensions...>&
+ArrayIterator<T, Const, FirstDimension, RestDimensions...>::operator=(
+    const ArrayIterator& rhs) {
+  data_ = rhs.data_;
+  strides_ = rhs.strides_;
+  offsets_ = rhs.offsets_;
+  total_elems_ = rhs.total_elems_;
+  cursor_ = rhs.cursor_;
+  return *this;
+}
 
 template <typename T, bool Const, size_t FirstDimension,
           size_t... RestDimensions>
