@@ -6,6 +6,7 @@
 #include <initializer_list>
 #include <iterator>
 #include <memory>
+#include <numeric>
 #include <vector>
 
 #include "arraydata.h"
@@ -73,7 +74,8 @@ struct AxisNth<0, First, Dimensions...> {
 }  // namespace helper
 namespace pp1 {
 
-template <typename T, bool Const>
+template <typename T, bool Const, size_t FirstDimension,
+          size_t... RestDimensions>
 class ArrayIterator {
  public:
   using iterator_category = std::random_access_iterator_tag;
@@ -81,6 +83,7 @@ class ArrayIterator {
   using difference_type = std::ptrdiff_t;
   using pointer = std::conditional_t<Const, const T*, T*>;
   using reference = std::conditional_t<Const, const T&, T&>;
+  using domain = Domain<FirstDimension, RestDimensions...>;
 
   ArrayIterator() = delete;
   ArrayIterator(std::shared_ptr<ArrayData<T>> data,
@@ -89,8 +92,11 @@ class ArrayIterator {
                 const size_t total_elems, const size_t cursor) noexcept;
 
   template <bool OtherConst>
-  ArrayIterator(ArrayIterator<T, OtherConst>& other) noexcept
+  ArrayIterator(ArrayIterator<T, OtherConst, FirstDimension, RestDimensions...>&
+                    other) noexcept
     requires(Const && !OtherConst);
+
+  size_t ToIndex() const noexcept;
 
   reference operator*() const noexcept;
   pointer operator->() const noexcept;
@@ -104,52 +110,83 @@ class ArrayIterator {
   ArrayIterator& operator+=(difference_type offset) noexcept;
   ArrayIterator& operator-=(difference_type offset) noexcept;
 
-  template <typename U, bool UConst>
-  friend ArrayIterator<U, UConst> operator+(ArrayIterator<U, UConst> it,
-                                            difference_type offset) noexcept;
+  template <typename U, bool UConst, size_t UFirstDimension,
+            size_t... URestDimensions>
+  friend ArrayIterator<U, UConst, UFirstDimension, URestDimensions...>
+  operator+(ArrayIterator<U, UConst, UFirstDimension, URestDimensions...> it,
+            ArrayIterator<U, UConst, UFirstDimension,
+                          URestDimensions...>::difference_type offset) noexcept;
 
-  template <typename U, bool UConst>
-  friend ArrayIterator<U, UConst> operator+(
-      difference_type offset, ArrayIterator<U, UConst> it) noexcept;
+  template <typename U, bool UConst, size_t UFirstDimension,
+            size_t... URestDimensions>
+  friend ArrayIterator<U, UConst, UFirstDimension, URestDimensions...>
+  operator+(ArrayIterator<U, UConst, UFirstDimension,
+                          URestDimensions...>::difference_type offset,
+            ArrayIterator<U, UConst, UFirstDimension, URestDimensions...>
+                it) noexcept;
 
-  template <typename U, bool UConst>
-  friend ArrayIterator<U, UConst> operator-(ArrayIterator<U, UConst> it,
-                                            difference_type offset) noexcept;
+  template <typename U, bool UConst, size_t UFirstDimension,
+            size_t... URestDimensions>
+  friend ArrayIterator<U, UConst, UFirstDimension, URestDimensions...>
+  operator-(ArrayIterator<U, UConst, UFirstDimension, URestDimensions...> it,
+            ArrayIterator<U, UConst, UFirstDimension,
+                          URestDimensions...>::difference_type offset) noexcept;
 
-  template <typename U, bool LConst, bool RConst>
-  friend ArrayIterator<U, false>::difference_type operator-(
-      ArrayIterator<U, LConst> lhs, ArrayIterator<U, RConst> rhs) noexcept;
+  template <typename U, bool LConst, bool RConst, size_t UFirstDimension,
+            size_t... URestDimensions>
+  friend ArrayIterator<U, false, UFirstDimension,
+                       URestDimensions...>::difference_type
+  operator-(ArrayIterator<U, LConst, UFirstDimension, URestDimensions...> lhs,
+            ArrayIterator<U, RConst, UFirstDimension, URestDimensions...>
+                rhs) noexcept;
 
-  template <typename U, bool LConst, bool RConst>
-  friend bool operator==(ArrayIterator<U, LConst> lhs,
-                         ArrayIterator<U, RConst> rhs) noexcept;
+  template <typename U, bool LConst, bool RConst, size_t UFirstDimension,
+            size_t... URestDimensions>
+  friend bool operator==(
+      ArrayIterator<U, LConst, UFirstDimension, URestDimensions...> lhs,
+      ArrayIterator<U, RConst, UFirstDimension, URestDimensions...>
+          rhs) noexcept;
 
-  template <typename U, bool LConst, bool RConst>
-  friend bool operator<(ArrayIterator<U, LConst> lhs,
-                        ArrayIterator<U, RConst> rhs) noexcept;
+  template <typename U, bool LConst, bool RConst, size_t UFirstDimension,
+            size_t... URestDimensions>
+  friend bool operator<(
+      ArrayIterator<U, LConst, UFirstDimension, URestDimensions...> lhs,
+      ArrayIterator<U, RConst, UFirstDimension, URestDimensions...>
+          rhs) noexcept;
 
-  template <typename U, bool LConst, bool RConst>
-  friend bool operator>(ArrayIterator<U, LConst> lhs,
-                        ArrayIterator<U, RConst> rhs) noexcept;
+  template <typename U, bool LConst, bool RConst, size_t UFirstDimension,
+            size_t... URestDimensions>
+  friend bool operator>(
+      ArrayIterator<U, LConst, UFirstDimension, URestDimensions...> lhs,
+      ArrayIterator<U, RConst, UFirstDimension, URestDimensions...>
+          rhs) noexcept;
 
-  template <typename U, bool LConst, bool RConst>
-  friend bool operator<=(ArrayIterator<U, LConst> lhs,
-                         ArrayIterator<U, RConst> rhs) noexcept;
+  template <typename U, bool LConst, bool RConst, size_t UFirstDimension,
+            size_t... URestDimensions>
+  friend bool operator<=(
+      ArrayIterator<U, LConst, UFirstDimension, URestDimensions...> lhs,
+      ArrayIterator<U, RConst, UFirstDimension, URestDimensions...>
+          rhs) noexcept;
 
-  template <typename U, bool LConst, bool RConst>
-  friend bool operator>=(ArrayIterator<U, LConst> lhs,
-                         ArrayIterator<U, RConst> rhs) noexcept;
+  template <typename U, bool LConst, bool RConst, size_t UFirstDimension,
+            size_t... URestDimensions>
+  friend bool operator>=(
+      ArrayIterator<U, LConst, UFirstDimension, URestDimensions...> lhs,
+      ArrayIterator<U, RConst, UFirstDimension, URestDimensions...>
+          rhs) noexcept;
 
  private:
   std::shared_ptr<ArrayData<T>> data_;
+  const std::vector<size_t> dim_strides_;
   const std::vector<size_t>& strides_;
   const std::vector<std::vector<size_t>>& offsets_;
   const size_t total_elems_;
   size_t cursor_;
 };
 
-template <typename T, bool Const>
-ArrayIterator<T, Const>::ArrayIterator(
+template <typename T, bool Const, size_t FirstDimension,
+          size_t... RestDimensions>
+ArrayIterator<T, Const, FirstDimension, RestDimensions...>::ArrayIterator(
     std::shared_ptr<ArrayData<T>> data, const std::vector<size_t>& strides,
     const std::vector<std::vector<size_t>>& offsets, const size_t total_elems,
     const size_t cursor) noexcept
@@ -159,10 +196,12 @@ ArrayIterator<T, Const>::ArrayIterator(
       total_elems_(total_elems),
       cursor_(cursor) {}
 
-template <typename T, bool Const>
+template <typename T, bool Const, size_t FirstDimension,
+          size_t... RestDimensions>
 template <bool OtherConst>
-ArrayIterator<T, Const>::ArrayIterator(
-    ArrayIterator<T, OtherConst>& other) noexcept
+ArrayIterator<T, Const, FirstDimension, RestDimensions...>::ArrayIterator(
+    ArrayIterator<T, OtherConst, FirstDimension, RestDimensions...>&
+        other) noexcept
   requires(Const && !OtherConst)
     : data_(other.data_),
       strides_(other.strides_),
@@ -170,35 +209,74 @@ ArrayIterator<T, Const>::ArrayIterator(
       total_elems_(other.total_elems_),
       cursor_(other.cursor_) {}
 
-template <typename T, bool Const>
-ArrayIterator<T, Const>::reference ArrayIterator<T, Const>::operator*()
-    const noexcept {}
+template <typename T, bool Const, size_t FirstDimension,
+          size_t... RestDimensions>
+size_t ArrayIterator<T, Const, FirstDimension, RestDimensions...>::ToIndex()
+    const noexcept {
+  constexpr auto domain_strides = domain::Strides();
+  const size_t orig_rank = strides_.size();
+  const size_t rank_offset = orig_rank - domain_strides.size();
+  std::vector<size_t> indices(orig_rank);
+  for (size_t i = 0; i < rank_offset; ++i) {
+    indices[i] = offsets_.at(i).empty() ? 0 : offsets_.at(i).front();
+  }
+  size_t copied_cursor = cursor_;
+  for (size_t i = rank_offset; i < orig_rank && copied_cursor; ++i) {
+    indices[i] = copied_cursor / domain_strides.at(i - rank_offset);
+    copied_cursor %= domain_strides.at(i - rank_offset);
+  }
+  return std::inner_product(strides_.begin(), strides_.end(), indices.begin(),
+                            0ULL);
+}
 
-template <typename T, bool Const>
-ArrayIterator<T, Const>::pointer ArrayIterator<T, Const>::operator->()
-    const noexcept {}
+template <typename T, bool Const, size_t FirstDimension,
+          size_t... RestDimensions>
+ArrayIterator<T, Const, FirstDimension, RestDimensions...>::reference
+ArrayIterator<T, Const, FirstDimension, RestDimensions...>::operator*()
+    const noexcept {
+  return data_->NthElement(ToIndex());
+}
 
-template <typename T, bool Const>
-ArrayIterator<T, Const>::reference ArrayIterator<T, Const>::operator[](
-    difference_type n) const noexcept {}
+template <typename T, bool Const, size_t FirstDimension,
+          size_t... RestDimensions>
+ArrayIterator<T, Const, FirstDimension, RestDimensions...>::pointer
+ArrayIterator<T, Const, FirstDimension, RestDimensions...>::operator->()
+    const noexcept {
+  return &(data_->NthElement(ToIndex()));
+}
 
-template <typename T, bool Const>
-ArrayIterator<T, Const>& ArrayIterator<T, Const>::operator++() noexcept {
+template <typename T, bool Const, size_t FirstDimension,
+          size_t... RestDimensions>
+ArrayIterator<T, Const, FirstDimension, RestDimensions...>::reference
+ArrayIterator<T, Const, FirstDimension, RestDimensions...>::operator[](
+    difference_type n) const noexcept {
+  return data_->NthElement(ToIndex());
+}
+
+template <typename T, bool Const, size_t FirstDimension,
+          size_t... RestDimensions>
+ArrayIterator<T, Const, FirstDimension, RestDimensions...>& ArrayIterator<
+    T, Const, FirstDimension, RestDimensions...>::operator++() noexcept {
   if (cursor_ < total_elems_) {
     ++cursor_;
   }
   return *this;
 }
 
-template <typename T, bool Const>
-ArrayIterator<T, Const> ArrayIterator<T, Const>::operator++(int) noexcept {
+template <typename T, bool Const, size_t FirstDimension,
+          size_t... RestDimensions>
+ArrayIterator<T, Const, FirstDimension, RestDimensions...>
+ArrayIterator<T, Const, FirstDimension, RestDimensions...>::operator++(
+    int) noexcept {
   auto ret = *this;
   this->operator++();
   return ret;
 }
 
-template <typename T, bool Const>
-ArrayIterator<T, Const>& ArrayIterator<T, Const>::operator--() noexcept {
+template <typename T, bool Const, size_t FirstDimension,
+          size_t... RestDimensions>
+ArrayIterator<T, Const, FirstDimension, RestDimensions...>& ArrayIterator<
+    T, Const, FirstDimension, RestDimensions...>::operator--() noexcept {
   if (cursor_ > 0) {
     --cursor_;
   }
@@ -207,15 +285,20 @@ ArrayIterator<T, Const>& ArrayIterator<T, Const>::operator--() noexcept {
   return *this;
 }
 
-template <typename T, bool Const>
-ArrayIterator<T, Const> ArrayIterator<T, Const>::operator--(int) noexcept {
+template <typename T, bool Const, size_t FirstDimension,
+          size_t... RestDimensions>
+ArrayIterator<T, Const, FirstDimension, RestDimensions...>
+ArrayIterator<T, Const, FirstDimension, RestDimensions...>::operator--(
+    int) noexcept {
   auto ret = *this;
   this->operator--();
   return ret;
 }
 
-template <typename T, bool Const>
-ArrayIterator<T, Const>& ArrayIterator<T, Const>::operator+=(
+template <typename T, bool Const, size_t FirstDimension,
+          size_t... RestDimensions>
+ArrayIterator<T, Const, FirstDimension, RestDimensions...>&
+ArrayIterator<T, Const, FirstDimension, RestDimensions...>::operator+=(
     difference_type offset) noexcept {
   const size_t capped =
       offset < 0 && (cursor_ + offset) > cursor_ ? 0 : cursor_ + offset;
@@ -223,74 +306,101 @@ ArrayIterator<T, Const>& ArrayIterator<T, Const>::operator+=(
   return *this;
 }
 
-template <typename T, bool Const>
-ArrayIterator<T, Const>& ArrayIterator<T, Const>::operator-=(
+template <typename T, bool Const, size_t FirstDimension,
+          size_t... RestDimensions>
+ArrayIterator<T, Const, FirstDimension, RestDimensions...>&
+ArrayIterator<T, Const, FirstDimension, RestDimensions...>::operator-=(
     difference_type offset) noexcept {
   const size_t capped = offset > 0 && offset > cursor_ ? 0 : cursor_ - offset;
   cursor_ = std::min(total_elems_, capped);
   return *this;
 }
 
-template <typename U, bool UConst>
-ArrayIterator<U, UConst> operator+(
-    ArrayIterator<U, UConst> it,
-    typename ArrayIterator<U, UConst>::difference_type offset) noexcept {
+template <typename U, bool UConst, size_t UFirstDimension,
+          size_t... URestDimensions>
+ArrayIterator<U, UConst, UFirstDimension, URestDimensions...> operator+(
+    ArrayIterator<U, UConst, UFirstDimension, URestDimensions...> it,
+    typename ArrayIterator<U, UConst, UFirstDimension,
+                           URestDimensions...>::difference_type
+        offset) noexcept {
   return it.operator+=(offset);
 }
 
-template <typename U, bool UConst>
-ArrayIterator<U, UConst> operator+(
-    typename ArrayIterator<U, UConst>::difference_type offset,
-    ArrayIterator<U, UConst> it) noexcept {
+template <typename U, bool UConst, size_t UFirstDimension,
+          size_t... URestDimensions>
+ArrayIterator<U, UConst, UFirstDimension, URestDimensions...> operator+(
+    typename ArrayIterator<U, UConst, UFirstDimension,
+                           URestDimensions...>::difference_type offset,
+    ArrayIterator<U, UConst, UFirstDimension, URestDimensions...> it) noexcept {
   return it.operator+=(offset);
 }
 
-template <typename U, bool UConst>
-ArrayIterator<U, UConst> operator-(
-    ArrayIterator<U, UConst> it,
-    typename ArrayIterator<U, UConst>::difference_type offset) noexcept {
+template <typename U, bool UConst, size_t UFirstDimension,
+          size_t... URestDimensions>
+ArrayIterator<U, UConst, UFirstDimension, URestDimensions...> operator-(
+    ArrayIterator<U, UConst, UFirstDimension, URestDimensions...> it,
+    typename ArrayIterator<U, UConst, UFirstDimension,
+                           URestDimensions...>::difference_type
+        offset) noexcept {
   return it.operator-=(offset);
 }
 
-template <typename U, bool LConst, bool RConst>
-ArrayIterator<U, false>::difference_type operator-(
-    ArrayIterator<U, LConst> lhs, ArrayIterator<U, RConst> rhs) noexcept {
-  using diff_type = ArrayIterator<U, false>::difference_type;
+template <typename U, bool LConst, bool RConst, size_t UFirstDimension,
+          size_t... URestDimensions>
+ArrayIterator<U, false, UFirstDimension, URestDimensions...>::difference_type
+operator-(ArrayIterator<U, LConst, UFirstDimension, URestDimensions...> lhs,
+          ArrayIterator<U, RConst, UFirstDimension, URestDimensions...>
+              rhs) noexcept {
+  using diff_type = ArrayIterator<U, false, UFirstDimension,
+                                  URestDimensions...>::difference_type;
   return static_cast<diff_type>(lhs.cursor_) -
          static_cast<diff_type>(rhs.cursor_);
 }
 
-template <typename U, bool LConst, bool RConst>
-bool operator==(ArrayIterator<U, LConst> lhs,
-                ArrayIterator<U, RConst> rhs) noexcept {
-  return lhs.cursor_ == rhs.cursor_ &&            // same index
-         lhs.data_ == rhs.data_ &&                // backed by same data
-         lhs.total_elems_ == rhs.total_elems_ &&  // same size
-         lhs.strides_ == rhs.strides_ &&          // strids
-         lhs.offsets_ == rhs.offsets_;  // subtle... {{1}} eui. to {{1}, {}}
+template <typename U, bool LConst, bool RConst, size_t UFirstDimension,
+          size_t... URestDimensions>
+bool operator==(
+    ArrayIterator<U, LConst, UFirstDimension, URestDimensions...> lhs,
+    ArrayIterator<U, RConst, UFirstDimension, URestDimensions...>
+        rhs) noexcept {
+  return lhs.cursor_ == rhs.cursor_ &&  // same index
+         lhs.data_ == rhs.data_ &&      // backed by same data
+         lhs.strides_ == rhs.strides_ && lhs.offsets_ == rhs.offsets_;
 }
 
-template <typename U, bool LConst, bool RConst>
-bool operator<(ArrayIterator<U, LConst> lhs,
-               ArrayIterator<U, RConst> rhs) noexcept {
+template <typename U, bool LConst, bool RConst, size_t UFirstDimension,
+          size_t... URestDimensions>
+bool operator<(
+    ArrayIterator<U, LConst, UFirstDimension, URestDimensions...> lhs,
+    ArrayIterator<U, RConst, UFirstDimension, URestDimensions...>
+        rhs) noexcept {
   return lhs.cursor_ < rhs.cursor_;
 }
 
-template <typename U, bool LConst, bool RConst>
-bool operator>(ArrayIterator<U, LConst> lhs,
-               ArrayIterator<U, RConst> rhs) noexcept {
+template <typename U, bool LConst, bool RConst, size_t UFirstDimension,
+          size_t... URestDimensions>
+bool operator>(
+    ArrayIterator<U, LConst, UFirstDimension, URestDimensions...> lhs,
+    ArrayIterator<U, RConst, UFirstDimension, URestDimensions...>
+        rhs) noexcept {
   return lhs.cursor_ > rhs.cursor_;
 }
 
-template <typename U, bool LConst, bool RConst>
-bool operator<=(ArrayIterator<U, LConst> lhs,
-                ArrayIterator<U, RConst> rhs) noexcept {
+template <typename U, bool LConst, bool RConst, size_t UFirstDimension,
+          size_t... URestDimensions>
+bool operator<=(
+    ArrayIterator<U, LConst, UFirstDimension, URestDimensions...> lhs,
+    ArrayIterator<U, RConst, UFirstDimension, URestDimensions...>
+        rhs) noexcept {
   return lhs.cursor_ <= rhs.cursor_;
 }
 
-template <typename U, bool LConst, bool RConst>
-bool operator>=(ArrayIterator<U, LConst> lhs,
-                ArrayIterator<U, RConst> rhs) noexcept {
+template <typename U, bool LConst, bool RConst, size_t UFirstDimension,
+          size_t... URestDimensions>
+bool operator>=(
+    ArrayIterator<U, LConst, UFirstDimension, URestDimensions...> lhs,
+    ArrayIterator<U, RConst, UFirstDimension, URestDimensions...>
+        rhs) noexcept {
   return lhs.cursor_ >= rhs.cursor_;
 }
 
@@ -306,8 +416,9 @@ class Array {
   using pointer = T*;
   using const_pointer = std::add_const_t<T>*;
   using domain = Domain<FirstDimension, RestDimensions...>;
-  using iterator = ArrayIterator<T, false>;
-  using const_iterator = ArrayIterator<T, true>;
+  using iterator = ArrayIterator<T, false, FirstDimension, RestDimensions...>;
+  using const_iterator =
+      ArrayIterator<T, true, FirstDimension, RestDimensions...>;
 
   constexpr Array(const Array& other) noexcept;
   constexpr Array(const Array&& other) noexcept;
