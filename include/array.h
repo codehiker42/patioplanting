@@ -478,7 +478,7 @@ template <typename T, size_t FirstDimension, size_t... RestDimensions>
 constexpr Array<T, FirstDimension, RestDimensions...>::Array(
     const Array&& other) noexcept
     : data_(std::move(other->data_)),
-      strides_(other.strides_),
+      strides_(std::move(other.strides_)),
       offsets_(std::move(other.offsets_)) {}
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
