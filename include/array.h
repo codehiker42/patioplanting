@@ -506,7 +506,8 @@ constexpr Array<T, FirstDimension, RestDimensions...>::Array(
     const AllocationType alloc_type)
   requires std::default_initializable<T>
     : data_(std::make_shared<ArrayData<T>>(alloc_type, domain())),
-      strides_(domain::StrideVec()) {}
+      strides_(domain::StrideVec()),
+      offsets_(domain::Rank()) {}
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
 template <std::input_iterator IT>
@@ -514,7 +515,8 @@ constexpr Array<T, FirstDimension, RestDimensions...>::Array(
     IT begin, IT end, const AllocationType alloc_type)
   requires std::copyable<T>
     : data_(std::make_shared<ArrayData<T>>(alloc_type, domain(), begin, end)),
-      strides_(domain::StrideVec()) {}
+      strides_(domain::StrideVec()),
+      offsets_(domain::Rank()) {}
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
 constexpr Array<T, FirstDimension, RestDimensions...>::Array(
@@ -522,7 +524,8 @@ constexpr Array<T, FirstDimension, RestDimensions...>::Array(
   requires std::copyable<T>
     : data_(std::make_shared<ArrayData<T>>(alloc_type, domain(),
                                            init_list.begin(), init_list.end())),
-      strides_(domain::StrideVec()) {}
+      strides_(domain::StrideVec()),
+      offsets_(domain::Rank()) {}
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
 constexpr Array<T, FirstDimension, RestDimensions...>::Array(
@@ -530,7 +533,8 @@ constexpr Array<T, FirstDimension, RestDimensions...>::Array(
   requires std::copyable<T>
     : data_(std::make_shared<ArrayData<T>>(alloc_type, domain(),
                                            from_vec.begin(), from_vec.end())),
-      strides_(domain::StrideVec()) {}
+      strides_(domain::StrideVec()),
+      offsets_(domain::Rank()) {}
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
 constexpr Array<T, FirstDimension, RestDimensions...>::Array(
@@ -538,7 +542,8 @@ constexpr Array<T, FirstDimension, RestDimensions...>::Array(
   requires std::copyable<T>
     : data_(std::make_shared<ArrayData<T>>(alloc_type, domain(),
                                            std::forward<T>(t))),
-      strides_(domain::StrideVec()) {}
+      strides_(domain::StrideVec()),
+      offsets_(domain::Rank()) {}
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
 template <typename FirstTuple, typename... RestTuples>
@@ -549,7 +554,8 @@ constexpr Array<T, FirstDimension, RestDimensions...>::Array(
     : data_(std::make_shared<ArrayData<T>>(
           alloc_type, domain(), std::forward<FirstTuple>(first_elem),
           std::forward<RestTuples>(rest_elems)...)),
-      strides_(domain::StrideVec()) {}
+      strides_(domain::StrideVec()),
+      offsets_(domain::Rank()) {}
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
 template <typename U, typename V>
@@ -558,7 +564,8 @@ constexpr Array<T, FirstDimension, RestDimensions...>::Array(
     const AllocationType alloc_type)
     : data_(std::make_shared<ArrayData<T>>(
           alloc_type, domain(), md_init_list.begin(), md_init_list.end())),
-      strides_(domain::StrideVec()) {}
+      strides_(domain::StrideVec()),
+      offsets_(domain::Rank()) {}
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
 constexpr Array<T, FirstDimension, RestDimensions...>::Array(
@@ -566,7 +573,8 @@ constexpr Array<T, FirstDimension, RestDimensions...>::Array(
     const AllocationType alloc_type)
   requires std::semiregular<T> && std::equality_comparable<T>
     : data_(std::make_shared<ArrayData<T>>(alloc_type, seq)),
-      strides_(domain::StrideVec()) {}
+      strides_(domain::StrideVec()),
+      offsets_(domain::Rank()) {}
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
 constexpr Array<T, FirstDimension, RestDimensions...>::Array::Array(
@@ -596,8 +604,7 @@ constexpr T& Array<T, FirstDimension, RestDimensions...>::operator[](
 
   size_t data_offset = 0;
   for (size_t i = 0, orig_rank = self.strides_.size(); i < orig_rank; ++i) {
-    const bool has_slice_index =
-        self.offsets_.size() > i && !self.offsets_.at(i).empty();
+    const bool has_slice_index = !self.offsets_.at(i).empty();
     const size_t stride_offset =
         i == orig_rank - 1
             ? (has_slice_index ? self.offsets_.at(i).at(index) : index)
@@ -614,9 +621,7 @@ Array<T, FirstDimension, RestDimensions...>::operator[](const size_t index)
 {
   const size_t rank_nth = strides_.size() - domain::Rank();
   std::vector<std::vector<size_t>> subarr_offsets(offsets_);
-  while (subarr_offsets.size() <= rank_nth) {
-    subarr_offsets.emplace_back();
-  }
+
   if (subarr_offsets.at(rank_nth).empty()) {
     subarr_offsets[rank_nth].emplace_back(index);
   } else {
@@ -723,12 +728,13 @@ template <typename T, size_t FirstDimension, size_t... RestDimensions>
 constexpr helper::TransposedArray<T, FirstDimension, RestDimensions...>::type
 Array<T, FirstDimension, RestDimensions...>::Transpose() const {
   const auto orig_rank = strides_.size();
-  std::vector<size_t> reversed_strides(orig_rank);
-  std::reverse_copy(strides_.begin(), strides_.end(), reversed_strides.begin());
-
+  const auto rank_offset = orig_rank - domain::Rank();
+  std::vector<size_t> reversed_strides(strides_);
+  std::reverse(std::next(reversed_strides.begin(), rank_offset),
+               reversed_strides.end());
   std::vector<std::vector<size_t>> reversed_offsets(orig_rank);
-  std::copy(offsets_.begin(), offsets_.end(), reversed_offsets.rbegin());
-
+  std::reverse(std::next(reversed_offsets.begin(), rank_offset),
+               reversed_offsets.end());
   return {data_, reversed_strides, reversed_offsets};
 }
 
@@ -743,20 +749,23 @@ constexpr Array<
 Array<T, FirstDimension, RestDimensions...>::Transpose() const
   requires(helper::HaveValidAxes<domain::Rank(), DimAxes...>())
 {
-  constexpr auto orig_rank = domain::Rank();
-  std::array<int, orig_rank> sig_indices{DimAxes...};
-
+  const auto orig_rank = strides_.size();
+  const auto rank_offset = orig_rank - domain::Rank();
   std::vector<size_t> transposed_strides(orig_rank);
   std::vector<std::vector<size_t>> transposed_offsets(orig_rank);
-  for (int i = 0; i < orig_rank; ++i) {
+  std::copy(strides_.begin(), std::next(strides_.begin(), rank_offset),
+            transposed_strides.begin());
+  std::copy(offsets_.begin(), std::next(offsets_.begin(), rank_offset),
+            transposed_offsets.begin());
+
+  std::array<int, sizeof...(DimAxes)> sig_indices{DimAxes...};
+  for (int i = 0, sz = std::ssize(sig_indices); i < sz; ++i) {
     const int sig_idx = sig_indices.at(i);
     const size_t norm_index = sig_idx >= 0
                                   ? static_cast<size_t>(sig_idx)
                                   : static_cast<size_t>(orig_rank + sig_idx);
-    transposed_strides[i] = strides_.at(norm_index);
-    if (norm_index < offsets_.size()) {
-      transposed_offsets[i] = offsets_.at(norm_index);
-    }
+    transposed_strides[i + rank_offset] = strides_.at(norm_index);
+    transposed_offsets[i + rank_offset] = offsets_.at(norm_index);
   }
   return {data_, transposed_strides, transposed_offsets};
 }
