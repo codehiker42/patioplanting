@@ -541,22 +541,42 @@ class Array {
   template <typename U>
   Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...> operator*(
       const U& scalar) const
-    requires Multipliable<T, U>;
+    requires(Multipliable<T, U> && (std::copyable<std::common_type_t<T, U>>));
 
   template <typename U>
   Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...> operator/(
       const U& scalar) const
-    requires Divisable<T, U>;
+    requires(Divisable<T, U> && (std::copyable<std::common_type_t<T, U>>));
 
   template <typename U>
   Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...> operator+(
       const U& scalar) const
-    requires Addable<T, U>;
+    requires(Addable<T, U> && (std::copyable<std::common_type_t<T, U>>));
 
   template <typename U>
   Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...> operator-(
       const U& scalar) const
-    requires Subtractable<T, U>;
+    requires(Subtractable<T, U> && (std::copyable<std::common_type_t<T, U>>));
+
+  template <typename U>
+  Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...> operator*(
+      const Array<U, FirstDimension, RestDimensions...>& rhs)
+    requires(Multipliable<T, U> && std::copyable<std::common_type_t<T, U>>);
+
+  template <typename U>
+  Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...> operator/(
+      const Array<U, FirstDimension, RestDimensions...>& rhs)
+    requires(Divisable<T, U> && std::copyable<std::common_type_t<T, U>>);
+
+  template <typename U>
+  Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...> operator+(
+      const Array<U, FirstDimension, RestDimensions...>& rhs)
+    requires(Addable<T, U> && std::copyable<std::common_type_t<T, U>>);
+
+  template <typename U>
+  Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...> operator-(
+      const Array<U, FirstDimension, RestDimensions...>& rhs)
+    requires(Subtractable<T, T> && std::copyable<std::common_type_t<T, U>>);
 
   Array& operator*=(const T& scalar)
     requires Multipliable<T, T>;
@@ -570,29 +590,27 @@ class Array {
   Array& operator-=(const T& scalar)
     requires Subtractable<T, T>;
 
-  template <typename U>
-  Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...>&
-  operator*=(const Array<U, FirstDimension, RestDimensions...>& rhs)
-    requires Multipliable<T, U>;
+  Array& operator*=(const Array& rhs)
+    requires Multipliable<T, T>;
 
-  template <typename U>
-  Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...>&
-  operator/=(const Array<U, FirstDimension, RestDimensions...>& rhs)
-    requires Divisable<T, U>;
+  Array& operator/=(const Array& rhs)
+    requires Divisable<T, T>;
 
-  template <typename U>
-  Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...>&
-  operator+=(const Array<U, FirstDimension, RestDimensions...>& rhs)
-    requires Addable<T, U>;
+  Array& operator+=(const Array& rhs)
+    requires Addable<T, T>;
 
-  template <typename U>
-  Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...>&
-  operator-=(const Array<U, FirstDimension, RestDimensions...>& rhs)
+  Array& operator-=(const Array& rhs)
     requires Subtractable<T, T>;
 
  private:
-  template <std::input_iterator IT>
-  void InitBuffer(IT begin, IT end, AllocationType alloc_type);
+  template <typename U>
+  Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...>
+  CompactAndOp(const U& scalar, const ArithmeticOps op) const;
+
+  template <typename U>
+  Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...>
+  CompactAndOp(const Array<U, FirstDimension, RestDimensions...>& rhs,
+               const ArithmeticOps op) const;
 
   std::shared_ptr<ArrayData<T>> data_;
   std::vector<size_t> strides_;
@@ -904,36 +922,76 @@ template <typename T, size_t FirstDimension, size_t... RestDimensions>
 template <typename U>
 Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...>
 Array<T, FirstDimension, RestDimensions...>::operator*(const U& scalar) const
-  requires Multipliable<T, U>
+  requires(Multipliable<T, U> && (std::copyable<std::common_type_t<T, U>>))
 {
-  return *this;
+  return CompactAndOp(scalar, ArithmeticOps::Multiply);
 }
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
 template <typename U>
 Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...>
 Array<T, FirstDimension, RestDimensions...>::operator/(const U& scalar) const
-  requires Divisable<T, U>
+  requires(Divisable<T, U> && (std::copyable<std::common_type_t<T, U>>))
 {
-  return *this;
+  return CompactAndOp(scalar, ArithmeticOps::Divide);
 }
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
 template <typename U>
 Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...>
 Array<T, FirstDimension, RestDimensions...>::operator+(const U& scalar) const
-  requires Addable<T, U>
+  requires(Addable<T, U> && (std::copyable<std::common_type_t<T, U>>))
 {
-  return *this;
+  return CompactAndOp(scalar, ArithmeticOps::Add);
 }
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
 template <typename U>
 Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...>
 Array<T, FirstDimension, RestDimensions...>::operator-(const U& scalar) const
-  requires Subtractable<T, U>
+  requires(Subtractable<T, U> && (std::copyable<std::common_type_t<T, U>>))
 {
-  return *this;
+  return CompactAndOp(scalar, ArithmeticOps::Subtract);
+}
+
+template <typename T, size_t FirstDimension, size_t... RestDimensions>
+template <typename U>
+Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...>
+Array<T, FirstDimension, RestDimensions...>::operator*(
+    const Array<U, FirstDimension, RestDimensions...>& rhs)
+  requires(Multipliable<T, U> && std::copyable<std::common_type_t<T, U>>)
+{
+  return CompactAndOp(rhs, ArithmeticOps::Multiply);
+}
+
+template <typename T, size_t FirstDimension, size_t... RestDimensions>
+template <typename U>
+Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...>
+Array<T, FirstDimension, RestDimensions...>::operator/(
+    const Array<U, FirstDimension, RestDimensions...>& rhs)
+  requires(Divisable<T, U> && std::copyable<std::common_type_t<T, U>>)
+{
+  return CompactAndOp(rhs, ArithmeticOps::Divide);
+}
+
+template <typename T, size_t FirstDimension, size_t... RestDimensions>
+template <typename U>
+Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...>
+Array<T, FirstDimension, RestDimensions...>::operator+(
+    const Array<U, FirstDimension, RestDimensions...>& rhs)
+  requires(Addable<T, U> && std::copyable<std::common_type_t<T, U>>)
+{
+  return CompactAndOp(rhs, ArithmeticOps::Add);
+}
+
+template <typename T, size_t FirstDimension, size_t... RestDimensions>
+template <typename U>
+Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...>
+Array<T, FirstDimension, RestDimensions...>::operator-(
+    const Array<U, FirstDimension, RestDimensions...>& rhs)
+  requires(Subtractable<T, T> && std::copyable<std::common_type_t<T, U>>)
+{
+  return CompactAndOp(rhs, ArithmeticOps::Subtract);
 }
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
@@ -941,7 +999,7 @@ Array<T, FirstDimension, RestDimensions...>&
 Array<T, FirstDimension, RestDimensions...>::operator*=(const T& scalar)
   requires Multipliable<T, T>
 {
-  data_->ScalarOp(begin(), end(), ArithMeticOps::Multiply, scalar);
+  data_->ScalarOp(begin(), end(), ArithmeticOps::Multiply, scalar);
   return *this;
 }
 
@@ -950,7 +1008,7 @@ Array<T, FirstDimension, RestDimensions...>&
 Array<T, FirstDimension, RestDimensions...>::operator/=(const T& scalar)
   requires Divisable<T, T>
 {
-  data_->ScalarOp(begin(), end(), ArithMeticOps::Divide, scalar);
+  data_->ScalarOp(begin(), end(), ArithmeticOps::Divide, scalar);
   return *this;
 }
 
@@ -959,7 +1017,7 @@ Array<T, FirstDimension, RestDimensions...>&
 Array<T, FirstDimension, RestDimensions...>::operator+=(const T& scalar)
   requires Addable<T, T>
 {
-  data_->ScalarOp(begin(), end(), ArithMeticOps::Add, scalar);
+  data_->ScalarOp(begin(), end(), ArithmeticOps::Add, scalar);
   return *this;
 }
 
@@ -968,57 +1026,77 @@ Array<T, FirstDimension, RestDimensions...>&
 Array<T, FirstDimension, RestDimensions...>::operator-=(const T& scalar)
   requires Subtractable<T, T>
 {
-  data_->ScalarOp(begin(), end(), ArithMeticOps::Subtract, scalar);
+  data_->ScalarOp(begin(), end(), ArithmeticOps::Subtract, scalar);
   return *this;
 }
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
-template <typename U>
-Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...>&
+Array<T, FirstDimension, RestDimensions...>&
 Array<T, FirstDimension, RestDimensions...>::operator*=(
-    const Array<U, FirstDimension, RestDimensions...>& rhs)
-  requires Multipliable<T, U>
+    const Array<T, FirstDimension, RestDimensions...>& rhs)
+  requires Multipliable<T, T>
 {
+  data_->NonScalarOp(rhs.begin(), rhs.end(), begin(), end(),
+                     ArithmeticOps::Multiply);
   return *this;
 }
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
-template <typename U>
-Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...>&
+Array<T, FirstDimension, RestDimensions...>&
 Array<T, FirstDimension, RestDimensions...>::operator/=(
-    const Array<U, FirstDimension, RestDimensions...>& rhs)
-  requires Divisable<T, U>
+    const Array<T, FirstDimension, RestDimensions...>& rhs)
+  requires Divisable<T, T>
 {
+  data_->NonScalarOp(rhs.begin(), rhs.end(), begin(), end(),
+                     ArithmeticOps::Divide);
   return *this;
 }
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
-template <typename U>
-Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...>&
+Array<T, FirstDimension, RestDimensions...>&
 Array<T, FirstDimension, RestDimensions...>::operator+=(
-    const Array<U, FirstDimension, RestDimensions...>& rhs)
-  requires Addable<T, U>
+    const Array<T, FirstDimension, RestDimensions...>& rhs)
+  requires Addable<T, T>
 {
+  data_->NonScalarOp(rhs.begin(), rhs.end(), begin(), end(),
+                     ArithmeticOps::Add);
   return *this;
 }
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
-template <typename U>
-Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...>&
+Array<T, FirstDimension, RestDimensions...>&
 Array<T, FirstDimension, RestDimensions...>::operator-=(
-    const Array<U, FirstDimension, RestDimensions...>& rhs)
+    const Array<T, FirstDimension, RestDimensions...>& rhs)
   requires Subtractable<T, T>
 {
+  data_->NonScalarOp(rhs.begin(), rhs.end(), begin(), end(),
+                     ArithmeticOps::Subtract);
   return *this;
 }
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
-template <std::input_iterator IT>
-void Array<T, FirstDimension, RestDimensions...>::InitBuffer(
-    IT begin, IT end, AllocationType alloc_type) {
-  assert(std::distance(begin, end) == domain().size());
-  data_ = std::make_shared<ArrayData<T>>(domain(), alloc_type);
-  data_->FillIn(begin, end);
+template <typename U>
+Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...>
+Array<T, FirstDimension, RestDimensions...>::CompactAndOp(
+    const U& scalar, const ArithmeticOps op) const {
+  using DType = std::common_type_t<T, U>;
+  auto new_data = std::make_shared<ArrayData<DType>>(
+      data_->AllocType(), domain(), begin(), end(), op, scalar);
+  return {new_data, domain::StrideVec(),
+          std::vector<std::vector<size_t>>(domain::Rank())};
+}
+
+template <typename T, size_t FirstDimension, size_t... RestDimensions>
+template <typename U>
+Array<std::common_type_t<T, U>, FirstDimension, RestDimensions...>
+Array<T, FirstDimension, RestDimensions...>::CompactAndOp(
+    const Array<U, FirstDimension, RestDimensions...>& rhs,
+    const ArithmeticOps op) const {
+  using DType = std::common_type_t<T, U>;
+  auto new_data = std::make_shared<ArrayData<DType>>(
+      data_->AllocType(), domain(), begin(), end(), rhs.begin(), rhs.end(), op);
+  return {new_data, domain::StrideVec(),
+          std::vector<std::vector<size_t>>(domain::Rank())};
 }
 
 }  // namespace pp1

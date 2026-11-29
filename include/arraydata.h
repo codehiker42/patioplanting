@@ -23,7 +23,7 @@ namespace pp1 {
 
 enum class AllocationType { MainMemoryPacked, MainMemoryAligned };
 
-enum class ArithMeticOps { Multiply, Divide, Add, Subtract };
+enum class ArithmeticOps { Multiply, Divide, Add, Subtract };
 
 template <typename T>
 class ArrayData {
@@ -53,6 +53,21 @@ class ArrayData {
             IT end)
     requires std::copyable<T> && std::is_destructible_v<T>;
 
+  template <size_t FirstDimension, size_t... RestDimensions, typename U,
+            std::input_iterator IT>
+  ArrayData(const AllocationType alloc_type,
+            const Domain<FirstDimension, RestDimensions...> domain, IT begin,
+            IT end, const ArithmeticOps op, const U& scalar)
+    requires std::copyable<T> && std::is_destructible_v<T>;
+
+  template <size_t FirstDimension, size_t... RestDimensions,
+            std::input_iterator L_IT, std::input_iterator R_IT>
+  ArrayData(const AllocationType alloc_type,
+            const Domain<FirstDimension, RestDimensions...> domain,
+            const L_IT lhs_begin, const L_IT lhs_end, const R_IT rhs_begin,
+            const R_IT rhs_end, const ArithmeticOps op)
+    requires std::copyable<T> && std::is_destructible_v<T>;
+
   template <size_t FirstDimension, size_t... RestDimensions, typename... Args,
             typename FirstTuple, typename... RestTuples>
   ArrayData(const AllocationType alloc_type,
@@ -70,6 +85,8 @@ class ArrayData {
   ArrayData(ArrayData&& rhs);
   ~ArrayData();
 
+  AllocationType AllocType() const;
+
   template <std::input_iterator InputIt>
   void FillIn(InputIt begin, InputIt end)
     requires std::copyable<T> && std::is_destructible_v<T>;
@@ -78,8 +95,12 @@ class ArrayData {
   decltype(auto) NthElement(this Self&&, size_t n_th);
 
   template <std::input_iterator IT>
-  void ScalarOp(const IT begin, const IT end, const ArithMeticOps op,
+  void ScalarOp(const IT begin, const IT end, const ArithmeticOps op,
                 const T& scalar);
+
+  template <std::input_iterator IIT, std::output_iterator<T> OIT>
+  void NonScalarOp(const IIT input_begin, const IIT input_end, OIT output_begin,
+                   OIT output_end, const ArithmeticOps op);
 
  private:
   template <std::invocable<pointer, size_t> AcEach, std::invocable Senti,
@@ -171,6 +192,86 @@ ArrayData<T>::ArrayData(const AllocationType alloc_type,
       [&](pointer p_t, size_t /*unused*/) {
         if (iter != end) {
           *p_t = *iter++;
+        } else if constexpr (std::is_default_constructible_v<T>) {
+          std::construct_at<T>(p_t);
+        } else {
+          stop_copying = true;
+        }
+      },
+      [&]() { return !stop_copying; },
+      [](pointer p_t) { std::destroy_at(p_t); });
+  t_constructed_ = true;
+}
+
+template <typename T>
+template <size_t FirstDimension, size_t... RestDimensions, typename U,
+          std::input_iterator IT>
+ArrayData<T>::ArrayData(const AllocationType alloc_type,
+                        const Domain<FirstDimension, RestDimensions...> domain,
+                        IT begin, IT end, const ArithmeticOps op,
+                        const U& scalar)
+  requires std::copyable<T> && std::is_destructible_v<T>
+    : ArrayData(alloc_type, domain) {
+  IT iter = begin;
+  bool stop_copying = false;
+  ForEach(
+      [&](pointer p_t, size_t /*unused*/) {
+        if (iter != end) {
+          switch (op) {
+            case ArithmeticOps::Multiply:
+              std::construct_at<T>(p_t, *iter++ * scalar);
+              break;
+            case ArithmeticOps::Divide:
+              std::construct_at<T>(p_t, *iter++ / scalar);
+              break;
+            case ArithmeticOps::Add:
+              std::construct_at<T>(p_t, *iter++ + scalar);
+              break;
+            case ArithmeticOps::Subtract:
+              std::construct_at<T>(p_t, *iter++ - scalar);
+              break;
+          }
+        } else if constexpr (std::is_default_constructible_v<T>) {
+          std::construct_at<T>(p_t);
+        } else {
+          stop_copying = true;
+        }
+      },
+      [&]() { return !stop_copying; },
+      [](pointer p_t) { std::destroy_at(p_t); });
+  t_constructed_ = true;
+}
+
+template <typename T>
+template <size_t FirstDimension, size_t... RestDimensions,
+          std::input_iterator L_IT, std::input_iterator R_IT>
+ArrayData<T>::ArrayData(const AllocationType alloc_type,
+                        const Domain<FirstDimension, RestDimensions...> domain,
+                        const L_IT lhs_begin, const L_IT lhs_end,
+                        const R_IT rhs_begin, const R_IT rhs_end,
+                        const ArithmeticOps op)
+  requires std::copyable<T> && std::is_destructible_v<T>
+    : ArrayData(alloc_type, domain) {
+  L_IT l_iter = lhs_begin;
+  R_IT r_iter = rhs_begin;
+  bool stop_copying = false;
+  ForEach(
+      [&](pointer p_t, size_t /*unused*/) {
+        if (l_iter != lhs_end && r_iter != rhs_end) {
+          switch (op) {
+            case ArithmeticOps::Multiply:
+              std::construct_at<T>(p_t, *l_iter++ * *r_iter++);
+              break;
+            case ArithmeticOps::Divide:
+              std::construct_at<T>(p_t, *l_iter++ / *r_iter++);
+              break;
+            case ArithmeticOps::Add:
+              std::construct_at<T>(p_t, *l_iter++ + *r_iter++);
+              break;
+            case ArithmeticOps::Subtract:
+              std::construct_at<T>(p_t, *l_iter++ - *r_iter++);
+              break;
+          }
         } else if constexpr (std::is_default_constructible_v<T>) {
           std::construct_at<T>(p_t);
         } else {
@@ -298,6 +399,11 @@ ArrayData<T>::~ArrayData() {
 }
 
 template <typename T>
+AllocationType ArrayData<T>::AllocType() const {
+  return alloc_type_;
+}
+
+template <typename T>
 template <std::input_iterator IT>
 void ArrayData<T>::FillIn(IT begin, IT end)
   requires std::copyable<T> && std::is_destructible_v<T>
@@ -321,24 +427,49 @@ decltype(auto) ArrayData<T>::NthElement(this Self&& self, size_t n_th) {
 template <typename T>
 template <std::input_iterator IT>
 void ArrayData<T>::ScalarOp(const IT begin, const IT end,
-                            const ArithMeticOps op, const T& scalar) {
+                            const ArithmeticOps op, const T& scalar) {
   auto it = begin;
   while (it != end) {
     switch (op) {
-      case ArithMeticOps::Multiply:
+      case ArithmeticOps::Multiply:
         *it *= scalar;
         break;
-      case ArithMeticOps::Divide:
+      case ArithmeticOps::Divide:
         *it /= scalar;
         break;
-      case ArithMeticOps::Add:
+      case ArithmeticOps::Add:
         *it += scalar;
         break;
-      case ArithMeticOps::Subtract:
+      case ArithmeticOps::Subtract:
         *it -= scalar;
         break;
     }
     it++;
+  }
+}
+
+template <typename T>
+template <std::input_iterator IIT, std::output_iterator<T> OIT>
+void ArrayData<T>::NonScalarOp(const IIT input_begin, const IIT input_end,
+                               OIT output_begin, OIT output_end,
+                               const ArithmeticOps op) {
+  auto in_it = input_begin;
+  auto it = output_begin;
+  while (it != output_end && in_it != input_end) {
+    switch (op) {
+      case ArithmeticOps::Multiply:
+        *it++ *= *in_it++;
+        break;
+      case ArithmeticOps::Divide:
+        *it++ /= *in_it++;
+        break;
+      case ArithmeticOps::Add:
+        *it++ += *in_it++;
+        break;
+      case ArithmeticOps::Subtract:
+        *it++ -= *in_it++;
+        break;
+    }
   }
 }
 
