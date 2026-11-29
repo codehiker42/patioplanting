@@ -737,9 +737,11 @@ Array<T, FirstDimension, RestDimensions...>::Reshape(
     const Domain<RhsFirstDimension, RhsRestDimensions...>& domain_to_shape) {
   static_assert(domain_to_shape.Size() == domain().Size(),
                 "Cannot reshape with the given dimension");
-  Array<T, RhsFirstDimension, RhsRestDimensions...> reshaped;
-  reshaped.data_ = this->data_;
-  return reshaped;
+
+  auto reshaped_data = std::make_shared<ArrayData<T>>(
+      data_->AllocType(), domain_to_shape, begin(), end());
+  return {reshaped_data, domain_to_shape.StrideVec(),
+          std::vector<std::vector<size_t>>(domain_to_shape.Rank())};
 }
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
