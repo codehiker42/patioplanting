@@ -563,7 +563,7 @@ bool operator>=(
   return lhs.cursor_ >= rhs.cursor_;
 }
 
-template <typename T = Types::DefaultRealT, size_t FirstDimension = 1,
+template <typename T = Types::DefaultRealT, size_t FirstDimension = 0,
           size_t... RestDimensions>
 class Array {
  public:
