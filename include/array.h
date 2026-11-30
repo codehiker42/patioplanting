@@ -71,6 +71,141 @@ struct AxisNth<0, First, Dimensions...> {
   static constexpr size_t value = First;
 };
 
+template <typename, typename>
+struct ValidForMul;
+
+template <size_t... DimsA, size_t... DimsB>
+struct ValidForMul<pp1::Domain<DimsA...>, pp1::Domain<DimsB...>> {
+  static constexpr bool value_ = []() {
+    constexpr std::array<size_t, sizeof...(DimsA)> dim_a{DimsA...};
+    constexpr std::array<size_t, sizeof...(DimsB)> dim_b{DimsB...};
+
+    if (dim_a.empty() || dim_b.empty()) {
+      return false;
+    } else if (dim_a.size() == 1 && dim_b.size() == 1) {
+      return dim_a.front() == dim_b.front();
+    }
+
+    constexpr size_t axis_b = dim_b.size() == 1 ? 0 : dim_b.size() - 2;
+    if (dim_a.back() != dim_b.at(axis_b)) {
+      return false;
+    }
+
+    // check whether they are broadcast-compatible.
+    for (int i_a = std::ssize(dim_a) - 3, i_b = static_cast<int>(axis_b) - 1;
+         i_a >= 0 && i_b >= 0; --i_a, --i_b) {
+      const size_t d_a = dim_a.at(i_a);
+      const size_t d_b = dim_b.at(i_b);
+      if (d_a != d_b && d_a != 1 && d_b != 1) {
+        return false;
+      }
+    }
+
+    return true;
+  }();
+};
+
+
+template <typename, size_t, size_t>
+struct AxisNthBroadcasting;
+
+template <size_t... Dims, size_t Offset, size_t Nth>
+struct AxisNthBroadcasting<pp1::Domain<Dims...>, Offset, Nth> {
+  static constexpr size_t value = []() {
+    if constexpr (Nth >= Offset) {
+      return AxisNth<Nth - Offset, Dims...>::value;
+    } else {
+      return 1ULL;
+    }
+  }();
+};
+
+template <typename, typename, size_t>
+class BroadCastedDim;
+
+template <size_t... DimA, size_t... DimB, size_t Index>
+class BroadCastedDim<pp1::Domain<DimA...>, pp1::Domain<DimB...>, Index> {
+ private:
+  static constexpr size_t rank_a_ = pp1::Domain<DimA...>::Rank();
+  static constexpr size_t rank_b_ = pp1::Domain<DimB...>::Rank();
+  static constexpr size_t max_rank_ = std::max(rank_a_, rank_b_);
+
+  static constexpr size_t dim_val_a_i_ =
+      AxisNthBroadcasting<pp1::Domain<DimA...>, max_rank_ - rank_a_,
+                          Index>::value;
+  static constexpr size_t dim_val_b_i_ =
+      AxisNthBroadcasting<pp1::Domain<DimB...>, max_rank_ - rank_b_,
+                          Index>::value;
+
+  static_assert(dim_val_a_i_ == dim_val_b_i_ || dim_val_a_i_ == 1 ||
+                dim_val_b_i_ == 1);
+
+ public:
+  static constexpr size_t value = std::max(dim_val_a_i_, dim_val_b_i_);
+};
+
+template <typename, size_t, size_t, typename, typename, typename>
+class ArrayProductImpl;
+
+template <typename T, size_t RowDim, size_t ColDim, size_t... DimA,
+          size_t... DimB, size_t... Indices>
+class ArrayProductImpl<T, RowDim, ColDim, pp1::Domain<DimA...>,
+                       pp1::Domain<DimB...>,
+                       std::integer_sequence<size_t, Indices...>> {
+ private:
+ public:
+  using type =
+      pp1::Array<T,
+                 BroadCastedDim<pp1::Domain<DimA...>, pp1::Domain<DimB...>,
+                                Indices>::value...,
+                 RowDim, ColDim>;
+};
+
+template <typename T, typename ArrA, typename ArrB>
+class ArrayProduct;
+
+template <typename T, typename U, typename V, size_t SameDim>
+class ArrayProduct<T, pp1::Array<U, SameDim>, pp1::Array<V, SameDim>> {
+ public:
+  using type = typename pp1::Array<T, 1>;
+};
+
+template <typename T, typename U, typename V, size_t... DimsA, size_t DimB>
+class ArrayProduct<T, pp1::Array<U, DimsA...>, pp1::Array<V, DimB>> {
+ private:
+  using type_domain_a = typename pp1::Array<U, DimsA...>::domain;
+
+  static constexpr size_t rank_a_ = type_domain_a::Rank();
+  static_assert(AxisNth<rank_a_ - 1, DimsA...>::value == DimB);
+
+ public:
+  using type = typename pp1::Array<T, DimsA...>;
+};
+
+template <typename T, typename U, typename V, size_t... DimsA, size_t... DimsB>
+class ArrayProduct<T, pp1::Array<U, DimsA...>, pp1::Array<V, DimsB...>> {
+ private:
+  using type_domain_a = typename pp1::Array<U, DimsA...>::domain;
+  using type_domain_b = typename pp1::Array<V, DimsB...>::domain;
+
+  static constexpr size_t rank_a_ = type_domain_a::Rank();
+  static constexpr size_t rank_b_ = type_domain_b::Rank();
+
+  static_assert(rank_a_ >= 2 && rank_b_ >= 2);
+  static_assert(AxisNth<rank_a_ - 1, DimsA...>::value ==
+                AxisNth<rank_b_ - 2, DimsB...>::value);
+
+  static constexpr size_t broadcast_size_ = std::max(rank_a_, rank_b_) - 2U;
+
+  static constexpr size_t row_dim_ = AxisNth<rank_a_ - 2, DimsA...>::value;
+  static constexpr size_t col_dim_ = AxisNth<rank_b_ - 1, DimsB...>::value;
+
+ public:
+  using type = typename ArrayProductImpl<
+      T, row_dim_, col_dim_, type_domain_a, type_domain_b,
+      std::make_index_sequence<broadcast_size_>>::type;
+};
+
 }  // namespace helper
 namespace pp1 {
 
@@ -601,6 +736,19 @@ class Array {
 
   Array& operator-=(const Array& rhs)
     requires Subtractable<T, T>;
+
+  template <typename U, size_t RhsFirstDimension, size_t... RhsRestDimensions,
+            typename TU = std::common_type_t<T, U>>
+  typename helper::ArrayProduct<
+      TU, Array<T, FirstDimension, RestDimensions...>,
+      Array<U, RhsFirstDimension, RhsRestDimensions...>>::type
+  Mul(const Array<U, RhsFirstDimension, RhsRestDimensions...>& rhs) const
+    requires(Multipliable<T, U> && Addable<T, U> &&
+             std::copyable<std::common_type_t<T, U>> &&
+             std::is_convertible_v<std::common_type_t<T, U>, TU> &&
+             helper::ValidForMul<
+                 domain, typename Array<U, RhsFirstDimension,
+                                        RhsRestDimensions...>::domain>::value_);
 
  private:
   template <typename U>
