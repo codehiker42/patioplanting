@@ -105,7 +105,6 @@ struct ValidForMul<pp1::Domain<DimsA...>, pp1::Domain<DimsB...>> {
   }();
 };
 
-
 template <typename, size_t, size_t>
 struct AxisNthBroadcasting;
 
@@ -630,6 +629,8 @@ class Array {
                   const std::vector<size_t> strides,
                   const std::vector<std::vector<size_t>> offsets) noexcept;
 
+  constexpr size_t Size() const noexcept;
+
   template <size_t RhsFirstDimension, size_t... RhsRestDimensions>
   constexpr Array<T, RhsFirstDimension, RhsRestDimensions...> Reshape(
       const Domain<RhsFirstDimension, RhsRestDimensions...>& dim_to_shape);
@@ -877,6 +878,11 @@ constexpr Array<T, FirstDimension, RestDimensions...>::Array::Array(
     std::shared_ptr<ArrayData<T>> data, const std::vector<size_t> strides,
     const std::vector<std::vector<size_t>> offsets) noexcept
     : data_(data), strides_(std::move(strides)), offsets_(std::move(offsets)) {}
+
+template <typename T, size_t FirstDimension, size_t... RestDimensions>
+constexpr size_t Array<T, FirstDimension, RestDimensions...>::Size() const noexcept {
+  return domain::Size();
+}
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
 template <size_t RhsFirstDimension, size_t... RhsRestDimensions>
