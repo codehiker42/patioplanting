@@ -44,7 +44,7 @@ class ArrayData {
   template <size_t FirstDimension, size_t... RestDimensions>
   ArrayData(const AllocationType alloc_type,
             const Domain<FirstDimension, RestDimensions...> domain, T&& init)
-    requires std::copyable<T> && std::is_destructible_v<T>;
+    requires std::copy_constructible<T> && std::is_destructible_v<T>;
 
   template <size_t FirstDimension, size_t... RestDimensions,
             std::input_iterator IT>
@@ -159,14 +159,14 @@ template <size_t FirstDimension, size_t... RestDimensions>
 ArrayData<T>::ArrayData(const AllocationType alloc_type,
                         const Domain<FirstDimension, RestDimensions...> domain,
                         T&& init)
-  requires std::copyable<T> && std::is_destructible_v<T>
+  requires std::copy_constructible<T> && std::is_destructible_v<T>
     : ArrayData(alloc_type, domain) {
   ForEach(
       [&](pointer p_t, size_t /*unused*/) {
         if constexpr (std::is_trivially_copyable_v<T>) {
           *p_t = std::forward<T>(init);
         } else {
-          std::construct_at(p_t, std::forward<T>(init));
+          std::construct_at(p_t, init);
         }
       },
       []() { return true; },
