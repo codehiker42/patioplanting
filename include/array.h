@@ -631,6 +631,8 @@ class Array {
 
   constexpr size_t Size() const noexcept;
 
+  constexpr size_t size() const noexcept;  // compatibility with Container
+
   template <size_t RhsFirstDimension, size_t... RhsRestDimensions>
   constexpr Array<T, RhsFirstDimension, RhsRestDimensions...> Reshape(
       const Domain<RhsFirstDimension, RhsRestDimensions...>& dim_to_shape);
@@ -880,7 +882,14 @@ constexpr Array<T, FirstDimension, RestDimensions...>::Array::Array(
     : data_(data), strides_(std::move(strides)), offsets_(std::move(offsets)) {}
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
-constexpr size_t Array<T, FirstDimension, RestDimensions...>::Size() const noexcept {
+constexpr size_t Array<T, FirstDimension, RestDimensions...>::Size()
+    const noexcept {
+  return domain::Size();
+}
+
+template <typename T, size_t FirstDimension, size_t... RestDimensions>
+constexpr size_t Array<T, FirstDimension, RestDimensions...>::size()
+    const noexcept {
   return domain::Size();
 }
 
