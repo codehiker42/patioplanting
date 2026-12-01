@@ -782,8 +782,8 @@ template <typename T, size_t FirstDimension, size_t... RestDimensions>
 constexpr Array<T, FirstDimension, RestDimensions...>&
 Array<T, FirstDimension, RestDimensions...>::operator=(
     const Array<T, FirstDimension, RestDimensions...>& other) noexcept {
-  this->data_ = other->data_;
-  this->strides_ = other->strides_;
+  this->data_ = other.data_;
+  this->strides_ = other.strides_;
   this->offsets_ = other.offsets_;
   return *this;
 }
