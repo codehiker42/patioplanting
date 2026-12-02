@@ -202,24 +202,24 @@ class MDInitList {
   using first_elem_type = U;
   using elem_type = V;
   using domain = Domain<FirstDimension, RestDimensions...>;
-  using outer_array_t = std::array<U, FirstDimension>;
+  using outer_array_t = U;
   using iterator = MDInitListIterator<T, outer_array_t, V, domain::Rank()>;
 
-  MDInitList(outer_array_t md_arr);
+  MDInitList(const outer_array_t& md_arr);
 
   iterator begin() const noexcept;
   iterator end() const noexcept;
 
  private:
-  const outer_array_t md_arr_;
+  const outer_array_t& md_arr_;
   const std::array<size_t, domain::Rank()> n_dims_;
 };
 
 template <typename T, typename U, typename V, size_t FirstDimension,
           size_t... RestDimensions>
 MDInitList<T, U, V, FirstDimension, RestDimensions...>::MDInitList(
-    outer_array_t md_arr)
-    : md_arr_(std::move(md_arr)), n_dims_(domain::Strides()) {}
+    const outer_array_t& md_arr)
+    : md_arr_(md_arr), n_dims_(domain::Strides()) {}
 
 template <typename T, typename U, typename V, size_t FirstDimension,
           size_t... RestDimensions>
@@ -236,26 +236,30 @@ MDInitList<T, U, V, FirstDimension, RestDimensions...>::end() const noexcept {
   return iterator(md_arr_, n_dims_, domain::Size(), domain::Size());
 }
 
-template <typename, typename, typename, size_t, size_t...>
-struct MDInitListHelper {};
+template <typename, typename, typename, size_t...>
+struct MDInitListHelper;
 
-template <typename T, typename U, typename V, size_t N, size_t FirstDimension,
-          size_t... RestDimensions>
+template <typename T, typename U, typename V, size_t N, size_t... Dims>
   requires std::is_convertible_v<V, T> &&
            (!IsStdArray<std::remove_cvref_t<V>>::value)
-struct MDInitListHelper<T, U, std::array<V, N>, FirstDimension,
-                        RestDimensions...> {
-  using mdlist_type = MDInitList<T, U, V, FirstDimension, RestDimensions..., N>;
+struct MDInitListHelper<T, U, std::array<V, N>, Dims...> {
+  using mdlist_type = MDInitList<T, U, V, Dims..., N>;
 };
 
-template <typename T, typename U, typename V, size_t N, size_t FirstDimension,
-          size_t... RestDimensions>
+template <typename T, typename U, typename V, size_t N, size_t... Dims>
   requires IsStdArray<std::remove_cvref_t<V>>::value
-struct MDInitListHelper<T, U, std::array<V, N>, FirstDimension,
-                        RestDimensions...> {
-  using mdlist_type =
-      MDInitListHelper<T, U, V, FirstDimension, RestDimensions..., N>;
+struct MDInitListHelper<T, U, std::array<V, N>, Dims...> {
+  using mdlist_type = typename MDInitListHelper<T, U, V, Dims..., N>::mdlist_type;
 };
+
+template<typename>
+struct IsMDInitList : std::false_type {};
+
+template<class T, class U, class V,
+         std::size_t FirstDimension, std::size_t... RestDimensions>
+struct IsMDInitList<
+    MDInitList<T, U, V, FirstDimension, RestDimensions...>>
+    : std::true_type {};
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
 struct Seq {

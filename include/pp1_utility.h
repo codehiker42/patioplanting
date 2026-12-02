@@ -16,15 +16,9 @@ inline constexpr auto Arr(T&&... values) {
 }
 
 template <typename T, typename U, size_t N>
-  requires std::is_convertible_v<U, T> && (!IsStdArray<U>::value)
 inline constexpr auto MakeMD(const std::array<U, N>& array) {
-  return MDInitList<T, U, U, N>(array);
-}
-
-template <typename T, typename U, size_t N>
-  requires IsStdArray<std::remove_cvref_t<U>>::value
-inline constexpr auto MakeMD(const std::array<U, N>& array) {
-  return typename MDInitListHelper<T, U, U, N>::mdlist_type(array);
+  return typename MDInitListHelper<T, std::array<U, N>,
+                                   std::array<U, N>>::mdlist_type(array);
 }
 
 template <size_t... UInts>

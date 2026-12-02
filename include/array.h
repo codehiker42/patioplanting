@@ -607,7 +607,7 @@ class Array {
 
   constexpr Array(
       T&& t, const AllocationType alloc_type = AllocationType::MainMemoryPacked)
-    requires std::copy_constructible<T>;
+    requires(std::copy_constructible<T> && !IsMDInitList<T>::value);
 
   template <typename FirstTuple, typename... RestTuples>
   constexpr Array(const AllocationType alloc_type, FirstTuple&& first_elem,
@@ -838,7 +838,7 @@ constexpr Array<T, FirstDimension, RestDimensions...>::Array(
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
 constexpr Array<T, FirstDimension, RestDimensions...>::Array(
     T&& t, const AllocationType alloc_type)
-  requires std::copy_constructible<T>
+  requires(std::copy_constructible<T> && !IsMDInitList<T>::value)
     : data_(std::make_shared<ArrayData<T>>(alloc_type, domain(),
                                            std::forward<T>(t))),
       strides_(domain::StrideVec()),
