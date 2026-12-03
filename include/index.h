@@ -171,20 +171,18 @@ struct SliceUnPack {
 
 template <size_t Dim, bool HasFrom, int From, int By>
 inline constexpr size_t NormFrom() {
-  static_assert(!HasFrom || ((From >= 0 && From < Dim) ||
-                             (From < 0 && (Dim + From) >= 0)),
-                "Out of range: From");
-  return HasFrom ? (From >= 0 ? From : Dim + From) : (By > 0 ? 0U : Dim - 1);
+  return HasFrom
+             ? (From >= 0 ? From : std::max(0, static_cast<int>(Dim) + From))
+             : (By > 0 ? 0U : Dim - 1);
 }
 
 template <size_t Dim, bool HasFrom, int From, bool HasUntil, int Until, int By>
 inline constexpr size_t SeqSizeN() {
-  static_assert(!HasUntil || ((Until >= 0 && Until <= Dim) ||
-                              (Until < 0 && (Dim + Until) >= 0)),
-                "Out of range: Until");
   constexpr size_t u_from = NormFrom<Dim, HasFrom, From, By>();
   constexpr size_t u_inc_to =
-      HasUntil ? ((Until >= 0 ? Until : Dim + Until) + (By > 0 ? -1 : +1))
+      HasUntil ? ((Until >= 0 ? std::min(static_cast<int>(Dim), Until)
+                              : std::max(0, static_cast<int>(Dim) + Until)) +
+                  (By > 0 ? -1 : +1))
                : (By > 0 ? Dim - 1 : 0U);
 
   if ((By > 0 && u_from > u_inc_to) || (By < 0 && u_from < u_inc_to)) {
@@ -227,7 +225,7 @@ Slice<Notation, HasFrom, From, HasUntil, Until, By>::ToIndices() noexcept {
 }
 
 namespace Dim {
-inline static constexpr Slice<"::"> All{};
+inline static constexpr Slice<""> All{};
 inline static constexpr Slice<"::-1"> Reverse{};
 }  // namespace Dim
 
