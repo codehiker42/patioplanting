@@ -19,11 +19,18 @@ constexpr void AppendAxis(std::string& result, size_t axis) {
   }
 }
 
+template <size_t FirstDimension, size_t... RestDimensions>
+concept DimensionConstraint =
+    ((FirstDimension == 0 && sizeof...(RestDimensions) == 0) ||
+     (FirstDimension > 0 &&
+      (sizeof...(RestDimensions) == 0 || ((RestDimensions > 0) && ...))));
+
 }  // namespace
 
 namespace pp1 {
 
 template <size_t FirstDimension, size_t... RestDimensions>
+requires DimensionConstraint<FirstDimension, RestDimensions...>
 struct Domain {
  public:
   static constexpr size_t RankN = sizeof...(RestDimensions) + 1;
@@ -49,9 +56,11 @@ struct Domain {
 };
 
 template <size_t FirstDimension, size_t... RestDimensions>
+requires DimensionConstraint<FirstDimension, RestDimensions...>
 constexpr Domain<FirstDimension, RestDimensions...>::Domain() = default;
 
 template <size_t FirstDimension, size_t... RestDimensions>
+requires DimensionConstraint<FirstDimension, RestDimensions...>
 constexpr size_t Domain<FirstDimension, RestDimensions...>::Size() {
   if constexpr (sizeof...(RestDimensions)) {
     return (FirstDimension * (RestDimensions * ...));
@@ -61,6 +70,7 @@ constexpr size_t Domain<FirstDimension, RestDimensions...>::Size() {
 }
 
 template <size_t FirstDimension, size_t... RestDimensions>
+requires DimensionConstraint<FirstDimension, RestDimensions...>
 constexpr size_t Domain<FirstDimension, RestDimensions...>::Size(
     const size_t axis_index) {
   if constexpr (sizeof...(RestDimensions) == 0) {
@@ -72,11 +82,13 @@ constexpr size_t Domain<FirstDimension, RestDimensions...>::Size(
 }
 
 template <size_t FirstDimension, size_t... RestDimensions>
+requires DimensionConstraint<FirstDimension, RestDimensions...>
 constexpr size_t Domain<FirstDimension, RestDimensions...>::Rank() {
   return RankN;
 }
 
 template <size_t FirstDimension, size_t... RestDimensions>
+requires DimensionConstraint<FirstDimension, RestDimensions...>
 constexpr size_t Domain<FirstDimension, RestDimensions...>::Last() {
   if constexpr (sizeof...(RestDimensions) == 0) {
     return FirstDimension;
@@ -87,6 +99,7 @@ constexpr size_t Domain<FirstDimension, RestDimensions...>::Last() {
 }
 
 template <size_t FirstDimension, size_t... RestDimensions>
+requires DimensionConstraint<FirstDimension, RestDimensions...>
 constexpr std::string Domain<FirstDimension, RestDimensions...>::ToString() {
   std::string repr{"Domain ["};
   const std::string sep(", ");
@@ -100,6 +113,7 @@ constexpr std::string Domain<FirstDimension, RestDimensions...>::ToString() {
 }
 
 template <size_t FirstDimension, size_t... RestDimensions>
+requires DimensionConstraint<FirstDimension, RestDimensions...>
 constexpr auto Domain<FirstDimension, RestDimensions...>::Strides()
     -> std::array<size_t, Domain<FirstDimension, RestDimensions...>::RankN> {
   std::array<size_t, RankN> strides{RestDimensions..., 1U};
@@ -111,12 +125,14 @@ constexpr auto Domain<FirstDimension, RestDimensions...>::Strides()
 }
 
 template <size_t FirstDimension, size_t... RestDimensions>
+requires DimensionConstraint<FirstDimension, RestDimensions...>
 std::vector<size_t> Domain<FirstDimension, RestDimensions...>::StrideVec() {
   const auto stride_arr = Strides();
   return std::vector<size_t>(stride_arr.begin(), stride_arr.end());
 }
 
 template <size_t FirstDimension, size_t... RestDimensions>
+requires DimensionConstraint<FirstDimension, RestDimensions...>
 std::ostream& operator<<(std::ostream& os,
                          const Domain<FirstDimension, RestDimensions...>& dim) {
   os << dim.ToString();
@@ -126,6 +142,7 @@ std::ostream& operator<<(std::ostream& os,
 }  // namespace pp1
 
 template <size_t FirstDimension, size_t... RestDimensions, typename CharT>
+requires DimensionConstraint<FirstDimension, RestDimensions...>
 struct std::formatter<pp1::Domain<FirstDimension, RestDimensions...>, CharT>
     : std::formatter<string_view> {
   template <typename FormatContext>
