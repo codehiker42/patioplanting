@@ -249,16 +249,16 @@ struct MDInitListHelper<T, U, std::array<V, N>, Dims...> {
 template <typename T, typename U, typename V, size_t N, size_t... Dims>
   requires IsStdArray<std::remove_cvref_t<V>>::value
 struct MDInitListHelper<T, U, std::array<V, N>, Dims...> {
-  using mdlist_type = typename MDInitListHelper<T, U, V, Dims..., N>::mdlist_type;
+  using mdlist_type =
+      typename MDInitListHelper<T, U, V, Dims..., N>::mdlist_type;
 };
 
-template<typename>
+template <typename>
 struct IsMDInitList : std::false_type {};
 
-template<class T, class U, class V,
-         std::size_t FirstDimension, std::size_t... RestDimensions>
-struct IsMDInitList<
-    MDInitList<T, U, V, FirstDimension, RestDimensions...>>
+template <class T, class U, class V, std::size_t FirstDimension,
+          std::size_t... RestDimensions>
+struct IsMDInitList<MDInitList<T, U, V, FirstDimension, RestDimensions...>>
     : std::true_type {};
 
 template <typename T, size_t FirstDimension, size_t... RestDimensions>
@@ -271,7 +271,7 @@ struct Seq {
 
   explicit Seq(T start);
 
-  explicit Seq(T start, T step);
+  explicit Seq(T start, T stop);
 
   Seq& By(T by_);
 
@@ -297,6 +297,12 @@ Seq<T, FirstDimension, RestDimensions...>::By(T by) {
   by_ = by;
   return *this;
 }
+
+template <typename>
+struct IsSeq : std::false_type {};
+
+template <typename T, size_t FirstDimension, size_t... RestDimensions>
+struct IsSeq<Seq<T, FirstDimension, RestDimensions...>> : std::true_type {};
 
 }  // namespace pp1
 #endif

@@ -353,8 +353,8 @@ ArrayData<T>::ArrayData(const AllocationType alloc_type,
     } else {
       value += static_cast<T>(1);
     }
-    if (seq.stop_) {
-      value = std::max(value, *seq.stop_);
+    if (seq.stop_ && value > *seq.stop_) {
+      value = *seq.stop_;
     }
   };
   ForEach(
