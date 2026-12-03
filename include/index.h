@@ -28,7 +28,8 @@ constexpr size_t Indices<Indexes...>::Size() noexcept {
 }
 
 template <size_t... Indexes>
-constexpr std::array<size_t, Indices<Indexes...>::size> AsArr() noexcept {
+constexpr std::array<size_t, Indices<Indexes...>::size>
+Indices<Indexes...>::AsArr() noexcept {
   return {Indexes...};
 }
 
